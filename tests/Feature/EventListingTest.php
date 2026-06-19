@@ -104,7 +104,7 @@ it('shows cancelled event detail pages through the current controller', function
         );
 });
 
-it('renders the timeline visual with upcoming event resources', function () {
+it('renders the timeline visual with upcoming and past event resources', function () {
     $user = User::factory()->create(['name' => 'Timeline Organizer']);
     Event::factory()->for($user)->create([
         'status' => 'published',
@@ -117,6 +117,16 @@ it('renders the timeline visual with upcoming event resources', function () {
         ],
     ]);
     Event::factory()->for($user)->create([
+        'status' => 'published',
+        'created_time' => now()->subDay()->timestamp,
+        'payload' => [
+            'name' => 'Past Jazz Night',
+            'description' => 'A past event in the muted timeline section.',
+            'venue' => ['name' => 'Old Hall'],
+            'schedule' => ['starts_at' => now()->subDay()->timestamp],
+        ],
+    ]);
+    Event::factory()->for($user)->create([
         'status' => 'cancelled',
         'created_time' => now()->addDay()->timestamp,
         'payload' => ['name' => 'Cancelled Timeline Event'],
@@ -126,9 +136,15 @@ it('renders the timeline visual with upcoming event resources', function () {
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->component('Events/VisualOne')
-            ->has('events', 1)
+            ->has('events', 2)
+            ->has('today')
+            ->where('upcomingCount', 1)
+            ->where('pastCount', 1)
             ->where('events.0.title', 'Future Jazz Night')
+            ->where('events.0.is_past', false)
             ->where('events.0.user.name', 'Timeline Organizer')
+            ->where('events.1.title', 'Past Jazz Night')
+            ->where('events.1.is_past', true)
         );
 });
 

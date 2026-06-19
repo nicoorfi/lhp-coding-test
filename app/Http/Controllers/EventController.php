@@ -42,15 +42,16 @@ class EventController extends Controller
 
     public function visualOne(Request $request): Response
     {
-        $events = Event::with('user')
-            ->whereNotNull('created_time')
-            ->where('created_time', '>=', now()->timestamp)
-            ->orderBy('created_time')
-            ->limit(18)
-            ->get();
+        $now = now();
+        $upcomingEvents = $this->upcomingTimelineEvents($now->timestamp);
+        $pastEvents = $this->pastTimelineEvents($now->timestamp);
+        $events = $upcomingEvents->concat($pastEvents)->values();
 
         return Inertia::render('Events/VisualOne', [
-            'events' => EventResource::collection($this->fallbackToRecentEvents($events))->resolve($request),
+            'events' => EventResource::collection($events)->resolve($request),
+            'today' => $now->toIso8601String(),
+            'upcomingCount' => $upcomingEvents->count(),
+            'pastCount' => $pastEvents->count(),
         ]);
     }
 
@@ -88,19 +89,30 @@ class EventController extends Controller
     }
 
     /**
-     * @param Collection<int, Event> $events
      * @return Collection<int, Event>
      */
-    private function fallbackToRecentEvents(Collection $events): Collection
+    private function upcomingTimelineEvents(int $timestamp): Collection
     {
-        if ($events->isNotEmpty()) {
-            return $events;
-        }
-
         return Event::with('user')
             ->whereNotNull('created_time')
+            ->where('created_time', '>=', $timestamp)
+            ->orderBy('created_time')
+            ->limit(9)
+            ->get()
+            ->sortByDesc('created_time')
+            ->values();
+    }
+
+    /**
+     * @return Collection<int, Event>
+     */
+    private function pastTimelineEvents(int $timestamp): Collection
+    {
+        return Event::with('user')
+            ->whereNotNull('created_time')
+            ->where('created_time', '<', $timestamp)
             ->orderByDesc('created_time')
-            ->limit(18)
+            ->limit(9)
             ->get();
     }
 }

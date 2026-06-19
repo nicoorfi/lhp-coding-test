@@ -24,6 +24,7 @@ class EventResource extends JsonResource
             'timezone' => $this->local_timezone,
             'starts_at' => $this->starts_at?->toIso8601String(),
             'ends_at' => $this->ends_at?->toIso8601String(),
+            'is_past' => $this->starts_at?->isPast() ?? false,
             'user' => $this->whenLoaded('user', fn (): ?array => $this->user ? [
                 'id' => $this->user->id,
                 'name' => $this->user->name,

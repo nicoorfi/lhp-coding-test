@@ -18,6 +18,7 @@ interface EventItem {
     timezone: string;
     starts_at: string | null;
     ends_at: string | null;
+    is_past: boolean;
     user: EventUser | null;
 }
 
@@ -29,20 +30,60 @@ interface EventTone {
     text: string;
 }
 
+type TimelineRow =
+    | {
+        id: 'today';
+        kind: 'today';
+    }
+    | {
+        id: string;
+        event: EventItem;
+        kind: 'event';
+    };
+
 const props = defineProps<{
     events: EventItem[];
+    pastCount: number;
+    today: string;
+    upcomingCount: number;
 }>();
 
-const selectedId = ref(props.events[0]?.id ?? null);
+const futureEvents = computed(() => props.events.filter((event) => !event.is_past));
+const pastEvents = computed(() => props.events.filter((event) => event.is_past));
+const initialSelectedId = (): string | null => pastEvents.value[0]?.id ?? futureEvents.value.at(-1)?.id ?? props.events[0]?.id ?? null;
+const selectedId = ref(initialSelectedId());
 const detailPanel = ref<HTMLElement | null>(null);
-const displayedEvent = ref<EventItem | null>(props.events[0] ?? null);
+const displayedEvent = ref<EventItem | null>(props.events.find((event) => event.id === selectedId.value) ?? props.events[0] ?? null);
 const detailSwapState = ref('');
 let observer: IntersectionObserver | null = null;
 let detailSwapTimer: ReturnType<typeof setTimeout> | null = null;
 
 const selectedEvent = computed(() => props.events.find((event) => event.id === selectedId.value) ?? props.events[0] ?? null);
 
-const upcomingCount = computed(() => props.events.length.toLocaleString());
+const timelineRows = computed<TimelineRow[]>(() => [
+    ...futureEvents.value.map((event) => ({
+        event,
+        id: event.id,
+        kind: 'event' as const,
+    })),
+    {
+        id: 'today',
+        kind: 'today' as const,
+    },
+    ...pastEvents.value.map((event) => ({
+        event,
+        id: event.id,
+        kind: 'event' as const,
+    })),
+]);
+
+const visibleCount = computed(() => props.events.length.toLocaleString());
+
+const todayLabel = computed(() => new Intl.DateTimeFormat(undefined, {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+}).format(new Date(props.today)));
 
 const formatDate = (value: string | null): string => {
     if (!value) {
@@ -144,11 +185,32 @@ const eventTone = (type?: string): EventTone =>
         text: '#27272b',
     };
 
+const eventAccent = (event: EventItem): string => event.is_past ? '#bdbdbd' : eventTone(event.type).accent;
+
+const eventSurface = (event: EventItem): string => event.is_past
+    ? 'linear-gradient(135deg, #e4e7ed 0%, #ffffff 100%)'
+    : eventTone(event.type).surface;
+
 const eventCardStyle = (event: EventItem, selected: boolean): Record<string, string> => {
     const tone = eventTone(event.type);
 
+    if (event.is_past && !selected) {
+        return {
+            backgroundColor: '#f7f7f8',
+            borderColor: '#e4e7ed',
+        };
+    }
+
     if (!selected) {
         return {};
+    }
+
+    if (event.is_past) {
+        return {
+            backgroundColor: '#f1f1f2',
+            borderColor: '#bdbdbd',
+            boxShadow: '0 0 0 2px rgba(189, 189, 189, 0.35)',
+        };
     }
 
     return {
@@ -160,7 +222,17 @@ const eventCardStyle = (event: EventItem, selected: boolean): Record<string, str
 
 const detailTone = computed(() => eventTone(displayedEvent.value?.type));
 
-const detailAccent = computed(() => detailTone.value.text === '#ffffff' ? '#e4e9ff' : detailTone.value.accent);
+const detailAccent = computed(() => {
+    if (displayedEvent.value?.is_past) {
+        return '#d2d4d7';
+    }
+
+    return detailTone.value.text === '#ffffff' ? '#e4e9ff' : detailTone.value.accent;
+});
+
+const detailSurface = computed(() => displayedEvent.value?.is_past
+    ? 'linear-gradient(135deg, #d2d4d7 0%, #ffffff 100%)'
+    : detailTone.value.surface);
 
 const textSwapDuration = (): number => {
     const value = getComputedStyle(document.documentElement).getPropertyValue('--text-swap-dur').trim();
@@ -178,9 +250,9 @@ const textSwapDuration = (): number => {
 
 watch(
     () => props.events,
-    (events) => {
-        selectedId.value = events[0]?.id ?? null;
-        displayedEvent.value = events[0] ?? null;
+    () => {
+        selectedId.value = initialSelectedId();
+        displayedEvent.value = props.events.find((event) => event.id === selectedId.value) ?? props.events[0] ?? null;
     },
 );
 
@@ -240,6 +312,12 @@ onMounted(() => {
     );
 
     document.querySelectorAll<HTMLElement>('[data-event-id]').forEach((element) => observer?.observe(element));
+
+    requestAnimationFrame(() => {
+        document.querySelector<HTMLElement>('[data-today-marker]')?.scrollIntoView({
+            block: 'center',
+        });
+    });
 });
 
 onBeforeUnmount(() => {
@@ -258,16 +336,19 @@ onBeforeUnmount(() => {
         <section class="mx-auto flex w-full max-w-[1200px] flex-col gap-10 px-5 py-8 md:px-8 lg:py-12">
             <header class="flex flex-col gap-6 border-b border-[#e4e7ed] pb-8 lg:mr-[452px] lg:flex-row lg:items-end lg:justify-between">
                 <div class="max-w-3xl">
-                    <p class="mb-4 text-xs font-semibold uppercase tracking-normal text-[#27272b]">Upcoming events</p>
+                    <p class="mb-4 text-xs font-semibold uppercase tracking-normal text-[#27272b]">Timeline centered on today</p>
                     <h1 class="max-w-3xl text-4xl leading-tight font-semibold tracking-normal text-[#000000] md:text-6xl">
-                        Browse the schedule as a moving
+                        Browse past and future events on a moving
                         <span class="text-[#a95ef8]">timeline</span>.
                     </h1>
                 </div>
 
                 <div class="flex flex-wrap gap-3">
                     <span class="whitespace-nowrap rounded-full border border-[#d2d4d7] bg-white px-5 py-3 text-sm font-medium text-[#27272b]">
-                        {{ upcomingCount }} events
+                        {{ visibleCount }} events
+                    </span>
+                    <span class="whitespace-nowrap rounded-full border border-[#d2d4d7] bg-white px-5 py-3 text-sm font-medium text-[#666666]">
+                        {{ upcomingCount }} upcoming · {{ pastCount }} past
                     </span>
                     <Link
                         href="/events"
@@ -283,80 +364,99 @@ onBeforeUnmount(() => {
                     <div class="absolute top-0 bottom-0 left-4 hidden w-px bg-[#d2d4d7] md:block"></div>
 
                     <div class="flex flex-col gap-5">
-                        <article
-                            v-for="event in events"
-                            :key="event.id"
-                            :data-event-id="event.id"
-                            :aria-current="selectedEvent?.id === event.id ? 'true' : undefined"
-                            class="group relative grid scroll-mt-32 gap-4 overflow-hidden rounded-xl border border-[#e4e7ed] bg-white p-4 transition duration-200 hover:border-[#5551ff] md:ml-10 md:grid-cols-[150px_minmax(0,1fr)] md:p-5"
-                            :style="eventCardStyle(event, selectedEvent?.id === event.id)"
-                            @click="selectedId = event.id"
-                        >
+                        <template v-for="row in timelineRows" :key="row.id">
                             <div
-                                v-if="selectedEvent?.id === event.id"
-                                class="absolute top-0 bottom-0 left-0 w-1"
-                                :style="{ backgroundColor: eventTone(event.type).accent }"
-                            ></div>
+                                v-if="row.kind === 'today'"
+                                class="relative scroll-mt-32 md:ml-10"
+                                data-today-marker
+                            >
+                                <div class="absolute top-1/2 -left-[45px] hidden h-5 w-5 -translate-y-1/2 rounded-full border-4 border-white bg-[#000000] md:block"></div>
+                                <div class="rounded-full border border-[#000000] bg-white px-5 py-3 text-sm font-semibold text-[#000000]">
+                                    Today · {{ todayLabel }}
+                                </div>
+                            </div>
 
-                            <button
-                                type="button"
-                                class="absolute top-5 -left-[47px] hidden rounded-full border-4 border-white transition duration-200 group-hover:scale-125 md:block"
-                                :class="selectedEvent?.id === event.id ? 'h-6 w-6 -translate-x-1' : 'h-4 w-4'"
-                                :style="{ backgroundColor: eventTone(event.type).accent }"
-                                :aria-label="`Select ${event.title}`"
-                            ></button>
-
-                            <div
-                                class="flex h-36 items-end overflow-hidden rounded-xl p-3"
-                                :style="{ background: eventTone(event.type).surface }"
+                            <article
+                                v-else
+                                :data-event-id="row.event.id"
+                                :aria-current="selectedEvent?.id === row.event.id ? 'true' : undefined"
+                                class="group relative grid scroll-mt-32 gap-4 overflow-hidden rounded-xl border border-[#e4e7ed] bg-white p-4 transition duration-200 hover:border-[#5551ff] md:ml-10 md:grid-cols-[150px_minmax(0,1fr)] md:p-5"
+                                :class="{ 'grayscale': row.event.is_past }"
+                                :style="eventCardStyle(row.event, selectedEvent?.id === row.event.id)"
+                                @click="selectedId = row.event.id"
                             >
                                 <div
-                                    class="w-full rounded-lg bg-white/90 p-3 text-xs font-semibold"
-                                    :style="{ color: eventTone(event.type).accent }"
+                                    v-if="selectedEvent?.id === row.event.id"
+                                    class="absolute top-0 bottom-0 left-0 w-1"
+                                    :style="{ backgroundColor: eventAccent(row.event) }"
+                                ></div>
+
+                                <button
+                                    type="button"
+                                    class="absolute top-5 -left-[47px] hidden rounded-full border-4 border-white transition duration-200 group-hover:scale-125 md:block"
+                                    :class="selectedEvent?.id === row.event.id ? 'h-6 w-6 -translate-x-1' : 'h-4 w-4'"
+                                    :style="{ backgroundColor: eventAccent(row.event) }"
+                                    :aria-label="`Select ${row.event.title}`"
+                                ></button>
+
+                                <div
+                                    class="flex h-36 items-end overflow-hidden rounded-xl p-3"
+                                    :style="{ background: eventSurface(row.event) }"
                                 >
-                                    {{ typeLabel(event.type) }}
-                                </div>
-                            </div>
-
-                            <div class="flex min-w-0 flex-col gap-3">
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <span
-                                        v-if="selectedEvent?.id === event.id"
-                                        class="rounded-full px-3 py-1 text-xs font-semibold"
-                                        :style="{ backgroundColor: eventTone(event.type).accent, color: eventTone(event.type).text }"
+                                    <div
+                                        class="w-full rounded-lg bg-white/90 p-3 text-xs font-semibold"
+                                        :style="{ color: eventAccent(row.event) }"
                                     >
-                                        Selected
-                                    </span>
-                                    <span class="rounded-full border px-3 py-1 text-xs font-semibold" :class="statusClasses(event.status)">
-                                        {{ event.status.replaceAll('_', ' ') }}
-                                    </span>
-                                    <span class="text-sm text-[#666666]">{{ event.user?.name ?? 'Independent organizer' }}</span>
-                                </div>
-
-                                <div>
-                                    <h2 class="text-2xl leading-tight font-semibold tracking-normal text-[#000000]">{{ event.title }}</h2>
-                                    <p class="mt-2 line-clamp-2 text-sm leading-6 text-[#2d2d2d]">{{ event.description }}</p>
-                                </div>
-
-                                <div class="grid gap-2 text-sm text-[#666666] sm:grid-cols-2">
-                                    <div class="flex items-center gap-2">
-                                        <CalendarDays class="h-4 w-4" :style="{ color: eventTone(event.type).accent }" />
-                                        <span>{{ formatDate(event.starts_at) }}</span>
-                                    </div>
-                                    <div class="flex items-center gap-2">
-                                        <MapPin class="h-4 w-4" :style="{ color: eventTone(event.type).accent }" />
-                                        <span class="truncate">{{ event.location }}</span>
+                                        {{ typeLabel(row.event.type) }}
                                     </div>
                                 </div>
-                            </div>
-                        </article>
+
+                                <div class="flex min-w-0 flex-col gap-3">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span
+                                            v-if="selectedEvent?.id === row.event.id"
+                                            class="rounded-full px-3 py-1 text-xs font-semibold"
+                                            :style="{ backgroundColor: eventAccent(row.event), color: row.event.is_past ? '#27272b' : eventTone(row.event.type).text }"
+                                        >
+                                            Selected
+                                        </span>
+                                        <span
+                                            v-if="row.event.is_past"
+                                            class="rounded-full border border-[#d2d4d7] bg-white px-3 py-1 text-xs font-semibold text-[#666666]"
+                                        >
+                                            Past
+                                        </span>
+                                        <span class="rounded-full border px-3 py-1 text-xs font-semibold" :class="statusClasses(row.event.status)">
+                                            {{ row.event.status.replaceAll('_', ' ') }}
+                                        </span>
+                                        <span class="text-sm text-[#666666]">{{ row.event.user?.name ?? 'Independent organizer' }}</span>
+                                    </div>
+
+                                    <div>
+                                        <h2 class="text-2xl leading-tight font-semibold tracking-normal text-[#000000]">{{ row.event.title }}</h2>
+                                        <p class="mt-2 line-clamp-2 text-sm leading-6 text-[#2d2d2d]">{{ row.event.description }}</p>
+                                    </div>
+
+                                    <div class="grid gap-2 text-sm text-[#666666] sm:grid-cols-2">
+                                        <div class="flex items-center gap-2">
+                                            <CalendarDays class="h-4 w-4" :style="{ color: eventAccent(row.event) }" />
+                                            <span>{{ formatDate(row.event.starts_at) }}</span>
+                                        </div>
+                                        <div class="flex items-center gap-2">
+                                            <MapPin class="h-4 w-4" :style="{ color: eventAccent(row.event) }" />
+                                            <span class="truncate">{{ row.event.location }}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </article>
+                        </template>
                     </div>
                 </div>
 
                 <aside class="lg:relative">
                     <div class="rounded-xl bg-[#27272b] p-5 text-white lg:fixed lg:top-24 lg:right-8 lg:max-h-[calc(100vh-7rem)] lg:w-[420px] lg:overflow-y-auto">
                         <div class="grid grid-cols-2 gap-3">
-                            <div class="h-36 rounded-xl" :style="{ background: detailTone.surface }"></div>
+                            <div class="h-36 rounded-xl" :style="{ background: detailSurface }"></div>
                             <div class="h-36 rounded-xl bg-[#ffffff]"></div>
                         </div>
 
