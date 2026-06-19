@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Models\Event;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -53,6 +55,24 @@ it('filters the data endpoint by status', function () {
         ->assertJsonPath('data.0.status', 'cancelled');
 });
 
+it('excludes cancelled events from default event queries', function () {
+    $user = User::factory()->create();
+    Event::factory()->for($user)->create(['status' => 'published']);
+    Event::factory()->for($user)->create(['status' => 'cancelled']);
+
+    expect(Event::count())->toBe(1);
+});
+
+it('keeps cancelled events visible in the current event data endpoint', function () {
+    $user = User::factory()->create();
+    Event::factory()->for($user)->create(['status' => 'published']);
+    Event::factory()->for($user)->create(['status' => 'cancelled']);
+
+    $this->getJson(route('events.data'))
+        ->assertOk()
+        ->assertJsonPath('total', 2);
+});
+
 it('shows an event detail page with its payload', function () {
     $user = User::factory()->create();
     $event = Event::factory()->for($user)->create([
@@ -65,6 +85,22 @@ it('shows an event detail page with its payload', function () {
             ->component('Events/Show')
             ->where('event.id', $event->id)
             ->where('event.payload.name', 'Global Tech Summit')
+        );
+});
+
+it('shows cancelled event detail pages through the current controller', function () {
+    $user = User::factory()->create();
+    $event = Event::factory()->for($user)->create([
+        'status' => 'cancelled',
+        'payload' => ['name' => 'Cancelled Summit'],
+    ]);
+
+    $this->get(route('events.show', $event))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('Events/Show')
+            ->where('event.id', $event->id)
+            ->where('event.status', 'cancelled')
         );
 });
 

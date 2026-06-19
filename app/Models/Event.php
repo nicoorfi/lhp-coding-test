@@ -1,7 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
+use App\Models\Scopes\ExcludeCancelledEventsScope;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -19,6 +22,11 @@ class Event extends Model
         'latitude' => 'float',
         'longitude' => 'float',
     ];
+
+    protected static function booted(): void
+    {
+        static::addGlobalScope(new ExcludeCancelledEventsScope());
+    }
 
     public function newUniqueId(): string
     {

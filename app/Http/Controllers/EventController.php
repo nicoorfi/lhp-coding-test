@@ -1,8 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers;
 
 use App\Models\Event;
+use App\Models\Scopes\ExcludeCancelledEventsScope;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -35,9 +38,11 @@ class EventController extends Controller
         ]);
     }
 
-    public function show(Event $event): Response
+    public function show(string $event): Response
     {
-        $event->load('user');
+        $event = Event::withoutGlobalScope(ExcludeCancelledEventsScope::class)
+            ->with('user')
+            ->findOrFail($event);
 
         return Inertia::render('Events/Show', [
             'event' => $event,
@@ -51,7 +56,8 @@ class EventController extends Controller
     {
         $start = microtime(true);
 
-        $events = Event::with('user')
+        $events = Event::withoutGlobalScope(ExcludeCancelledEventsScope::class)
+            ->with('user')
             ->when($request->status, fn ($q, $s) => $q->where('status', $s))
             ->orderByDesc('created_time')
             ->paginate(50)
