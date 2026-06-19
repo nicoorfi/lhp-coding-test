@@ -17,8 +17,6 @@ class Event extends Model
 {
     use HasFactory, HasUuids;
 
-    protected $guarded = [];
-
     protected $casts = [
         'payload' => 'array',
         'latitude' => 'float',
