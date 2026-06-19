@@ -17,6 +17,7 @@ These are the working rules for this coding test.
 
 ## Assets
 
+- Use `DESIGN.md` as the visual design reference for frontend work.
 - Event imagery is based on the Flickr30k dataset: https://www.kaggle.com/datasets/eeshawn/flickr30k
 - Images served by the application must be local files, not external or hotlinked URLs.
 
