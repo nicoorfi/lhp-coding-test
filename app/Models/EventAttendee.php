@@ -20,6 +20,11 @@ class EventAttendee extends Model
         'email',
     ];
 
+    protected $casts = [
+        'three_day_reminder_sent_at' => 'datetime',
+        'twenty_four_hour_reminder_sent_at' => 'datetime',
+    ];
+
     public function event(): BelongsTo
     {
         return $this->belongsTo(Event::class);
