@@ -202,13 +202,22 @@ onBeforeUnmount(() => {
                             v-for="(event, index) in events"
                             :key="event.id"
                             :data-event-id="event.id"
-                            class="group relative grid scroll-mt-32 gap-4 rounded-xl border border-[#e4e7ed] bg-white p-4 transition duration-200 hover:border-[#5551ff] md:ml-10 md:grid-cols-[150px_minmax(0,1fr)] md:p-5"
-                            :class="{ 'border-[#5551ff] bg-[#e4e9ff]/35': selectedEvent?.id === event.id }"
+                            :aria-current="selectedEvent?.id === event.id ? 'true' : undefined"
+                            class="group relative grid scroll-mt-32 gap-4 overflow-hidden rounded-xl border border-[#e4e7ed] bg-white p-4 transition duration-200 hover:border-[#5551ff] md:ml-10 md:grid-cols-[150px_minmax(0,1fr)] md:p-5"
+                            :class="{
+                                'border-[#5551ff] bg-[#e4e9ff]/55 ring-2 ring-[#5551ff]/20': selectedEvent?.id === event.id,
+                            }"
                             @click="selectedId = event.id"
                         >
+                            <div
+                                v-if="selectedEvent?.id === event.id"
+                                class="absolute top-0 bottom-0 left-0 w-1 bg-[#5551ff]"
+                            ></div>
+
                             <button
                                 type="button"
-                                class="absolute top-5 -left-[47px] hidden h-4 w-4 rounded-full border-4 border-white bg-[#5551ff] transition duration-200 group-hover:scale-125 md:block"
+                                class="absolute top-5 -left-[47px] hidden rounded-full border-4 border-white transition duration-200 group-hover:scale-125 md:block"
+                                :class="selectedEvent?.id === event.id ? 'h-6 w-6 -translate-x-1 bg-[#5551ff]' : 'h-4 w-4 bg-[#5551ff]'"
                                 :aria-label="`Select ${event.title}`"
                             ></button>
 
@@ -220,6 +229,12 @@ onBeforeUnmount(() => {
 
                             <div class="flex min-w-0 flex-col gap-3">
                                 <div class="flex flex-wrap items-center gap-2">
+                                    <span
+                                        v-if="selectedEvent?.id === event.id"
+                                        class="rounded-full bg-[#5551ff] px-3 py-1 text-xs font-semibold text-white"
+                                    >
+                                        Selected
+                                    </span>
                                     <span class="rounded-full border px-3 py-1 text-xs font-semibold" :class="statusClasses(event.status)">
                                         {{ event.status.replaceAll('_', ' ') }}
                                     </span>
