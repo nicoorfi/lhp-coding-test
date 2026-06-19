@@ -94,7 +94,10 @@ class Event extends Model
      */
     protected function localTimezone(): Attribute
     {
-        return Attribute::get(fn (): string => 'UTC');
+        return Attribute::get(fn (): string => EventLocationResolver::timezoneFor(
+            $this->latitude,
+            $this->longitude,
+        ));
     }
 
     /**

@@ -23,8 +23,8 @@ class EventResource extends JsonResource
             'images' => $this->images,
             'location' => $this->display_location,
             'timezone' => $this->local_timezone,
-            'starts_at' => $this->starts_at?->toIso8601String(),
-            'ends_at' => $this->ends_at?->toIso8601String(),
+            'starts_at' => $this->starts_at?->setTimezone($this->local_timezone)->toIso8601String(),
+            'ends_at' => $this->ends_at?->setTimezone($this->local_timezone)->toIso8601String(),
             'is_past' => $this->starts_at?->isPast() ?? false,
             'attendees_count' => $this->whenCounted('attendees'),
             'attendees' => $this->whenLoaded('attendees', fn (): array => $this->attendees

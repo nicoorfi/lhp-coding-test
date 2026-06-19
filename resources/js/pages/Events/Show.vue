@@ -29,7 +29,7 @@ const form = useForm({
     email: '',
 });
 
-const formatDateTime = (value: string | null): string => {
+const formatDateTime = (value: string | null, timezone: string): string => {
     if (! value) {
         return 'Date pending';
     }
@@ -37,6 +37,7 @@ const formatDateTime = (value: string | null): string => {
     return new Intl.DateTimeFormat(undefined, {
         dateStyle: 'medium',
         timeStyle: 'short',
+        timeZone: timezone,
     }).format(new Date(value));
 };
 
@@ -82,7 +83,7 @@ const submitAttendance = (): void => {
                         <dl class="mt-6 grid gap-4 text-sm text-[#666666] sm:grid-cols-2">
                             <div class="rounded-lg border border-[#e4e7ed] bg-white p-4">
                                 <dt class="font-semibold text-[#27272b]">When</dt>
-                                <dd class="mt-1">{{ formatDateTime(event.starts_at) }} · {{ event.timezone }}</dd>
+                                <dd class="mt-1">{{ formatDateTime(event.starts_at, event.timezone) }} · {{ event.timezone }}</dd>
                             </div>
                             <div class="rounded-lg border border-[#e4e7ed] bg-white p-4">
                                 <dt class="font-semibold text-[#27272b]">Where</dt>

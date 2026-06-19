@@ -86,7 +86,7 @@ const todayLabel = computed(() => new Intl.DateTimeFormat(undefined, {
     year: 'numeric',
 }).format(new Date(props.today)));
 
-const formatDate = (value: string | null): string => {
+const formatDate = (value: string | null, timezone = 'UTC'): string => {
     if (!value) {
         return 'Date pending';
     }
@@ -96,10 +96,11 @@ const formatDate = (value: string | null): string => {
         month: 'short',
         day: 'numeric',
         year: 'numeric',
+        timeZone: timezone,
     }).format(new Date(value));
 };
 
-const formatTime = (value: string | null): string => {
+const formatTime = (value: string | null, timezone = 'UTC'): string => {
     if (!value) {
         return 'Time pending';
     }
@@ -107,6 +108,7 @@ const formatTime = (value: string | null): string => {
     return new Intl.DateTimeFormat(undefined, {
         hour: 'numeric',
         minute: '2-digit',
+        timeZone: timezone,
         timeZoneName: 'short',
     }).format(new Date(value));
 };
@@ -451,7 +453,7 @@ onBeforeUnmount(() => {
                                     <div class="grid gap-2 text-sm text-[#666666] sm:grid-cols-2">
                                         <div class="flex items-center gap-2">
                                             <CalendarDays class="h-4 w-4" :style="{ color: eventAccent(row.event) }" />
-                                            <span>{{ formatDate(row.event.starts_at) }}</span>
+                                            <span>{{ formatDate(row.event.starts_at, row.event.timezone) }}</span>
                                         </div>
                                         <div class="flex items-center gap-2">
                                             <MapPin class="h-4 w-4" :style="{ color: eventAccent(row.event) }" />
@@ -503,8 +505,8 @@ onBeforeUnmount(() => {
                                     <div class="flex gap-3 rounded-xl border border-white/15 p-4">
                                         <CalendarDays class="mt-0.5 h-5 w-5" :style="{ color: detailAccent }" />
                                         <div>
-                                            <p class="font-semibold">{{ formatDate(displayedEvent.starts_at) }}</p>
-                                            <p class="text-white/65">{{ formatTime(displayedEvent.starts_at) }} · {{ displayedEvent.timezone }}</p>
+                                            <p class="font-semibold">{{ formatDate(displayedEvent.starts_at, displayedEvent.timezone) }}</p>
+                                            <p class="text-white/65">{{ formatTime(displayedEvent.starts_at, displayedEvent.timezone) }}</p>
                                         </div>
                                     </div>
 
@@ -519,8 +521,8 @@ onBeforeUnmount(() => {
                                     <div class="flex gap-3 rounded-xl border border-white/15 p-4">
                                         <Clock class="mt-0.5 h-5 w-5" :style="{ color: detailAccent }" />
                                         <div>
-                                            <p class="font-semibold">{{ formatTime(displayedEvent.starts_at) }}</p>
-                                            <p class="text-white/65">Ends {{ formatTime(displayedEvent.ends_at) }}</p>
+                                            <p class="font-semibold">{{ formatTime(displayedEvent.starts_at, displayedEvent.timezone) }}</p>
+                                            <p class="text-white/65">Ends {{ formatTime(displayedEvent.ends_at, displayedEvent.timezone) }}</p>
                                         </div>
                                     </div>
 

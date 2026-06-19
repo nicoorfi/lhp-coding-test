@@ -87,11 +87,99 @@ final class EventLocationResolver
         'buenos-aires' => ['label' => 'Buenos Aires, Argentina', 'latitude' => -34.6037, 'longitude' => -58.3816],
     ];
 
+    /**
+     * @var array<string, string>
+     */
+    private const TIMEZONES = [
+        'new-york' => 'America/New_York',
+        'los-angeles' => 'America/Los_Angeles',
+        'chicago' => 'America/Chicago',
+        'houston' => 'America/Chicago',
+        'phoenix' => 'America/Phoenix',
+        'philadelphia' => 'America/New_York',
+        'san-antonio' => 'America/Chicago',
+        'san-diego' => 'America/Los_Angeles',
+        'dallas' => 'America/Chicago',
+        'san-jose' => 'America/Los_Angeles',
+        'austin' => 'America/Chicago',
+        'san-francisco' => 'America/Los_Angeles',
+        'seattle' => 'America/Los_Angeles',
+        'denver' => 'America/Denver',
+        'boston' => 'America/New_York',
+        'las-vegas' => 'America/Los_Angeles',
+        'miami' => 'America/New_York',
+        'atlanta' => 'America/New_York',
+        'washington-dc' => 'America/New_York',
+        'nashville' => 'America/Chicago',
+        'portland' => 'America/Los_Angeles',
+        'new-orleans' => 'America/Chicago',
+        'toronto' => 'America/Toronto',
+        'montreal' => 'America/Toronto',
+        'vancouver' => 'America/Vancouver',
+        'calgary' => 'America/Edmonton',
+        'ottawa' => 'America/Toronto',
+        'edmonton' => 'America/Edmonton',
+        'quebec-city' => 'America/Toronto',
+        'winnipeg' => 'America/Winnipeg',
+        'mexico-city' => 'America/Mexico_City',
+        'guadalajara' => 'America/Mexico_City',
+        'monterrey' => 'America/Monterrey',
+        'puebla' => 'America/Mexico_City',
+        'tijuana' => 'America/Tijuana',
+        'cancun' => 'America/Cancun',
+        'merida' => 'America/Merida',
+        'london' => 'Europe/London',
+        'paris' => 'Europe/Paris',
+        'berlin' => 'Europe/Berlin',
+        'madrid' => 'Europe/Madrid',
+        'rome' => 'Europe/Rome',
+        'amsterdam' => 'Europe/Amsterdam',
+        'barcelona' => 'Europe/Madrid',
+        'munich' => 'Europe/Berlin',
+        'milan' => 'Europe/Rome',
+        'vienna' => 'Europe/Vienna',
+        'prague' => 'Europe/Prague',
+        'lisbon' => 'Europe/Lisbon',
+        'dublin' => 'Europe/Dublin',
+        'copenhagen' => 'Europe/Copenhagen',
+        'stockholm' => 'Europe/Stockholm',
+        'oslo' => 'Europe/Oslo',
+        'helsinki' => 'Europe/Helsinki',
+        'brussels' => 'Europe/Brussels',
+        'zurich' => 'Europe/Zurich',
+        'warsaw' => 'Europe/Warsaw',
+        'budapest' => 'Europe/Budapest',
+        'athens' => 'Europe/Athens',
+        'lyon' => 'Europe/Paris',
+        'hamburg' => 'Europe/Berlin',
+        'manchester' => 'Europe/London',
+        'edinburgh' => 'Europe/London',
+        'frankfurt' => 'Europe/Berlin',
+        'krakow' => 'Europe/Warsaw',
+        'porto' => 'Europe/Lisbon',
+        'naples' => 'Europe/Rome',
+        'tokyo' => 'Asia/Tokyo',
+        'seoul' => 'Asia/Seoul',
+        'singapore' => 'Asia/Singapore',
+        'sydney' => 'Australia/Sydney',
+        'melbourne' => 'Australia/Melbourne',
+        'dubai' => 'Asia/Dubai',
+        'sao-paulo' => 'America/Sao_Paulo',
+        'buenos-aires' => 'America/Argentina/Buenos_Aires',
+    ];
+
     public static function labelFor(?float $latitude, ?float $longitude): ?string
     {
-        $location = self::nearestLocation($latitude, $longitude);
+        $key = self::nearestLocationKey($latitude, $longitude);
 
-        return $location['label'] ?? null;
+        return $key ? self::LOCATIONS[$key]['label'] : null;
+    }
+
+    public static function timezoneFor(?float $latitude, ?float $longitude): string
+    {
+        $key = self::nearestLocationKey($latitude, $longitude);
+
+        return $key ? self::TIMEZONES[$key] ?? 'UTC' : 'UTC';
     }
 
     public static function displayAddress(?string $venue, ?float $latitude, ?float $longitude): string
@@ -115,28 +203,28 @@ final class EventLocationResolver
     }
 
     /**
-     * @return ?array{label: string, latitude: float, longitude: float}
+     * @return ?string
      */
-    private static function nearestLocation(?float $latitude, ?float $longitude): ?array
+    private static function nearestLocationKey(?float $latitude, ?float $longitude): ?string
     {
         if ($latitude === null || $longitude === null) {
             return null;
         }
 
-        $nearest = null;
+        $nearestKey = null;
         $nearestDistance = null;
 
-        foreach (self::LOCATIONS as $location) {
+        foreach (self::LOCATIONS as $key => $location) {
             $distance = (($latitude - $location['latitude']) ** 2) + (($longitude - $location['longitude']) ** 2);
 
             if ($nearestDistance !== null && $distance >= $nearestDistance) {
                 continue;
             }
 
-            $nearest = $location;
+            $nearestKey = $key;
             $nearestDistance = $distance;
         }
 
-        return $nearestDistance !== null && $nearestDistance <= 4.0 ? $nearest : null;
+        return $nearestDistance !== null && $nearestDistance <= 4.0 ? $nearestKey : null;
     }
 }

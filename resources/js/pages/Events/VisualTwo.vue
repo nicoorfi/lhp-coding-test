@@ -95,7 +95,7 @@ const categoryIcons: Record<string, Component> = {
 
 const typeLabel = (value: string): string => value.replaceAll('_', ' ');
 
-const formatSchedule = (value: string | null): string => {
+const formatSchedule = (value: string | null, timezone: string): string => {
     if (! value) {
         return 'Date pending';
     }
@@ -104,16 +104,17 @@ const formatSchedule = (value: string | null): string => {
     const datePart = new Intl.DateTimeFormat('en-US', {
         day: 'numeric',
         month: 'short',
-        timeZone: 'Europe/Athens',
+        timeZone: timezone,
         weekday: 'short',
     }).format(date);
     const timePart = new Intl.DateTimeFormat('en-US', {
         hour: 'numeric',
         minute: '2-digit',
-        timeZone: 'Europe/Athens',
+        timeZone: timezone,
+        timeZoneName: 'short',
     }).format(date);
 
-    return `${datePart} · ${timePart} EEST`;
+    return `${datePart} · ${timePart}`;
 };
 
 const organizerFor = (event: EventItem): string => event.user?.name ?? 'Independent organizer';
@@ -158,7 +159,7 @@ const eventCards = (events: EventItem[]): ListingCard[] => events.slice(0, 4).ma
     image: event.images[0] ?? null,
     location: event.location,
     organizer: organizerFor(event),
-    startsAt: formatSchedule(event.starts_at),
+    startsAt: formatSchedule(event.starts_at, event.timezone),
     status: event.status,
     statusLabel: event.status.replaceAll('_', ' '),
     title: event.title,
