@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Http\Resources\EventResource;
 use App\Models\Event;
 use App\Models\Scopes\ExcludeCancelledEventsScope;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -35,6 +37,20 @@ class EventController extends Controller
             'last_page' => $events->lastPage(),
             'total' => $events->total(),
             'stats' => $stats,
+        ]);
+    }
+
+    public function visualOne(Request $request): Response
+    {
+        $events = Event::with('user')
+            ->whereNotNull('created_time')
+            ->where('created_time', '>=', now()->timestamp)
+            ->orderBy('created_time')
+            ->limit(18)
+            ->get();
+
+        return Inertia::render('Events/VisualOne', [
+            'events' => EventResource::collection($this->fallbackToRecentEvents($events))->resolve($request),
         ]);
     }
 
@@ -69,5 +85,22 @@ class EventController extends Controller
         ];
 
         return [$events, $stats];
+    }
+
+    /**
+     * @param Collection<int, Event> $events
+     * @return Collection<int, Event>
+     */
+    private function fallbackToRecentEvents(Collection $events): Collection
+    {
+        if ($events->isNotEmpty()) {
+            return $events;
+        }
+
+        return Event::with('user')
+            ->whereNotNull('created_time')
+            ->orderByDesc('created_time')
+            ->limit(18)
+            ->get();
     }
 }

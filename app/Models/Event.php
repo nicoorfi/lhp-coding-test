@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Models\Scopes\ExcludeCancelledEventsScope;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -36,5 +38,74 @@ class Event extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * @return Attribute<string, never>
+     */
+    protected function title(): Attribute
+    {
+        return Attribute::get(fn (): string => $this->payload['name'] ?? Str::headline($this->type));
+    }
+
+    /**
+     * @return Attribute<string, never>
+     */
+    protected function description(): Attribute
+    {
+        return Attribute::get(fn (): string => $this->payload['description'] ?? 'A curated event from the upcoming schedule.');
+    }
+
+    /**
+     * @return Attribute<?CarbonImmutable, never>
+     */
+    protected function startsAt(): Attribute
+    {
+        return Attribute::get(fn (): ?CarbonImmutable => $this->timestampToDate($this->payload['schedule']['starts_at'] ?? $this->created_time));
+    }
+
+    /**
+     * @return Attribute<?CarbonImmutable, never>
+     */
+    protected function endsAt(): Attribute
+    {
+        return Attribute::get(fn (): ?CarbonImmutable => $this->timestampToDate($this->payload['schedule']['ends_at'] ?? null));
+    }
+
+    /**
+     * @return Attribute<string, never>
+     */
+    protected function displayLocation(): Attribute
+    {
+        return Attribute::get(fn (): string => collect([
+            $this->payload['venue']['name'] ?? null,
+            $this->coordinateLabel(),
+        ])->filter()->join(' · '));
+    }
+
+    /**
+     * @return Attribute<string, never>
+     */
+    protected function localTimezone(): Attribute
+    {
+        return Attribute::get(fn (): string => 'UTC');
+    }
+
+    private function timestampToDate(mixed $timestamp): ?CarbonImmutable
+    {
+        if (! is_numeric($timestamp)) {
+            return null;
+        }
+
+        return CarbonImmutable::createFromTimestampUTC((int) $timestamp);
+    }
+
+    private function coordinateLabel(): ?string
+    {
+        if ($this->latitude === null || $this->longitude === null) {
+            return null;
+        }
+
+        return number_format($this->latitude, 3).', '.number_format($this->longitude, 3);
     }
 }

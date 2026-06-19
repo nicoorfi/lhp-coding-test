@@ -104,6 +104,34 @@ it('shows cancelled event detail pages through the current controller', function
         );
 });
 
+it('renders the timeline visual with upcoming event resources', function () {
+    $user = User::factory()->create(['name' => 'Timeline Organizer']);
+    Event::factory()->for($user)->create([
+        'status' => 'published',
+        'created_time' => now()->addDay()->timestamp,
+        'payload' => [
+            'name' => 'Future Jazz Night',
+            'description' => 'An evening event with a full timeline detail panel.',
+            'venue' => ['name' => 'Central Hall'],
+            'schedule' => ['starts_at' => now()->addDay()->timestamp],
+        ],
+    ]);
+    Event::factory()->for($user)->create([
+        'status' => 'cancelled',
+        'created_time' => now()->addDay()->timestamp,
+        'payload' => ['name' => 'Cancelled Timeline Event'],
+    ]);
+
+    $this->get(route('events.visual1'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('Events/VisualOne')
+            ->has('events', 1)
+            ->where('events.0.title', 'Future Jazz Night')
+            ->where('events.0.user.name', 'Timeline Organizer')
+        );
+});
+
 it('renders the two visualization pages and the dashboard without authentication', function () {
     $this->get(route('events.visual1'))->assertOk();
     $this->get(route('events.visual2'))->assertOk();
