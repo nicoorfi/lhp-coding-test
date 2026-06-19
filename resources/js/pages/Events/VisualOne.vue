@@ -26,7 +26,11 @@ const props = defineProps<{
 }>();
 
 const selectedId = ref(props.events[0]?.id ?? null);
+const detailPanel = ref<HTMLElement | null>(null);
+const displayedEvent = ref<EventItem | null>(props.events[0] ?? null);
+const detailSwapState = ref('');
 let observer: IntersectionObserver | null = null;
+let detailSwapTimer: ReturnType<typeof setTimeout> | null = null;
 
 const selectedEvent = computed(() => props.events.find((event) => event.id === selectedId.value) ?? props.events[0] ?? null);
 
@@ -73,17 +77,70 @@ const placeholderTone = (index: number): string =>
         'bg-[#f7c8ed]',
     ][index % 3] ?? 'bg-[#e4e9ff]';
 
+const textSwapDuration = (): number => {
+    const value = getComputedStyle(document.documentElement).getPropertyValue('--text-swap-dur').trim();
+
+    if (value.endsWith('ms')) {
+        return parseFloat(value);
+    }
+
+    if (value.endsWith('s')) {
+        return parseFloat(value) * 1000;
+    }
+
+    return parseFloat(value) || 150;
+};
+
 watch(
     () => props.events,
     (events) => {
         selectedId.value = events[0]?.id ?? null;
+        displayedEvent.value = events[0] ?? null;
     },
 );
+
+watch(selectedEvent, (event) => {
+    if (!event) {
+        displayedEvent.value = null;
+
+        return;
+    }
+
+    if (!displayedEvent.value || displayedEvent.value.id === event.id) {
+        displayedEvent.value = event;
+
+        return;
+    }
+
+    if (detailSwapTimer) {
+        clearTimeout(detailSwapTimer);
+    }
+
+    detailSwapState.value = 'is-exit';
+    detailSwapTimer = setTimeout(() => {
+        displayedEvent.value = event;
+        detailSwapState.value = 'is-enter-start';
+
+        requestAnimationFrame(() => {
+            if (detailPanel.value) {
+                void detailPanel.value.offsetHeight;
+            }
+
+            detailSwapState.value = '';
+        });
+    }, textSwapDuration());
+});
 
 onMounted(() => {
     observer = new IntersectionObserver(
         (entries) => {
-            const visibleEntry = entries.find((entry) => entry.isIntersecting);
+            const visibleEntry = entries
+                .filter((entry) => entry.isIntersecting)
+                .sort((a, b) => {
+                    const center = window.innerHeight * 0.45;
+
+                    return Math.abs(a.boundingClientRect.top - center) - Math.abs(b.boundingClientRect.top - center);
+                })[0];
 
             if (!visibleEntry) {
                 return;
@@ -100,7 +157,13 @@ onMounted(() => {
     document.querySelectorAll<HTMLElement>('[data-event-id]').forEach((element) => observer?.observe(element));
 });
 
-onBeforeUnmount(() => observer?.disconnect());
+onBeforeUnmount(() => {
+    observer?.disconnect();
+
+    if (detailSwapTimer) {
+        clearTimeout(detailSwapTimer);
+    }
+});
 </script>
 
 <template>
@@ -108,7 +171,7 @@ onBeforeUnmount(() => observer?.disconnect());
 
     <main class="min-h-screen bg-white text-[#000000]">
         <section class="mx-auto flex w-full max-w-[1200px] flex-col gap-10 px-5 py-8 md:px-8 lg:py-12">
-            <header class="flex flex-col gap-6 border-b border-[#e4e7ed] pb-8 lg:flex-row lg:items-end lg:justify-between">
+            <header class="flex flex-col gap-6 border-b border-[#e4e7ed] pb-8 lg:mr-[452px] lg:flex-row lg:items-end lg:justify-between">
                 <div class="max-w-3xl">
                     <p class="mb-4 text-xs font-semibold uppercase tracking-normal text-[#27272b]">Upcoming events</p>
                     <h1 class="max-w-3xl text-4xl leading-tight font-semibold tracking-normal text-[#000000] md:text-6xl">
@@ -118,12 +181,12 @@ onBeforeUnmount(() => observer?.disconnect());
                 </div>
 
                 <div class="flex flex-wrap gap-3">
-                    <span class="rounded-full border border-[#d2d4d7] bg-white px-5 py-3 text-sm font-medium text-[#27272b]">
+                    <span class="whitespace-nowrap rounded-full border border-[#d2d4d7] bg-white px-5 py-3 text-sm font-medium text-[#27272b]">
                         {{ upcomingCount }} events
                     </span>
                     <Link
                         href="/events"
-                        class="rounded-full bg-[#27272b] px-5 py-3 text-sm font-semibold text-white transition duration-200 hover:bg-[#000000]"
+                        class="whitespace-nowrap rounded-full bg-[#27272b] px-5 py-3 text-sm font-semibold text-white transition duration-200 hover:bg-[#000000]"
                     >
                         Table view
                     </Link>
@@ -183,60 +246,67 @@ onBeforeUnmount(() => observer?.disconnect());
                     </div>
                 </div>
 
-                <aside class="lg:sticky lg:top-8">
-                    <div class="rounded-xl bg-[#27272b] p-5 text-white">
+                <aside class="lg:relative">
+                    <div class="rounded-xl bg-[#27272b] p-5 text-white lg:fixed lg:top-24 lg:right-8 lg:max-h-[calc(100vh-7rem)] lg:w-[420px] lg:overflow-y-auto">
                         <div class="grid grid-cols-2 gap-3">
                             <div class="h-36 rounded-xl bg-[#e4e9ff]"></div>
                             <div class="h-36 rounded-xl bg-[#ffffff]"></div>
                         </div>
 
-                        <div v-if="selectedEvent" class="mt-6 flex flex-col gap-5">
-                            <div>
-                                <p class="text-xs font-semibold uppercase tracking-normal text-[#e4e9ff]">Event details</p>
-                                <h2 class="mt-3 text-3xl leading-tight font-semibold tracking-normal">{{ selectedEvent.title }}</h2>
-                                <p class="mt-4 text-sm leading-6 text-white/80">{{ selectedEvent.description }}</p>
+                        <div
+                            v-if="displayedEvent"
+                            ref="detailPanel"
+                            class="t-text-swap w-full"
+                            :class="detailSwapState"
+                        >
+                            <div class="mt-6 flex flex-col gap-5">
+                                <div>
+                                    <p class="text-xs font-semibold uppercase tracking-normal text-[#e4e9ff]">Event details</p>
+                                    <h2 class="mt-3 text-3xl leading-tight font-semibold tracking-normal">{{ displayedEvent.title }}</h2>
+                                    <p class="mt-4 text-sm leading-6 text-white/80">{{ displayedEvent.description }}</p>
+                                </div>
+
+                                <div class="grid gap-3 text-sm">
+                                    <div class="flex gap-3 rounded-xl border border-white/15 p-4">
+                                        <CalendarDays class="mt-0.5 h-5 w-5 text-[#e4e9ff]" />
+                                        <div>
+                                            <p class="font-semibold">{{ formatDate(displayedEvent.starts_at) }}</p>
+                                            <p class="text-white/65">{{ formatTime(displayedEvent.starts_at) }} · {{ displayedEvent.timezone }}</p>
+                                        </div>
+                                    </div>
+
+                                    <div class="flex gap-3 rounded-xl border border-white/15 p-4">
+                                        <MapPin class="mt-0.5 h-5 w-5 text-[#e4e9ff]" />
+                                        <div>
+                                            <p class="font-semibold">{{ displayedEvent.location }}</p>
+                                            <p class="text-white/65">Readable address placeholder</p>
+                                        </div>
+                                    </div>
+
+                                    <div class="flex gap-3 rounded-xl border border-white/15 p-4">
+                                        <Clock class="mt-0.5 h-5 w-5 text-[#e4e9ff]" />
+                                        <div>
+                                            <p class="font-semibold">{{ formatTime(displayedEvent.starts_at) }}</p>
+                                            <p class="text-white/65">Ends {{ formatTime(displayedEvent.ends_at) }}</p>
+                                        </div>
+                                    </div>
+
+                                    <div class="flex gap-3 rounded-xl border border-white/15 p-4">
+                                        <Ticket class="mt-0.5 h-5 w-5 text-[#e4e9ff]" />
+                                        <div>
+                                            <p class="font-semibold">{{ typeLabel(displayedEvent.type) }}</p>
+                                            <p class="text-white/65">{{ displayedEvent.status.replaceAll('_', ' ') }}</p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <Link
+                                    :href="`/events/${displayedEvent.id}`"
+                                    class="inline-flex h-12 items-center justify-center rounded-full bg-white px-6 text-sm font-semibold text-[#27272b] transition duration-200 hover:bg-[#e4e9ff]"
+                                >
+                                    Open full record
+                                </Link>
                             </div>
-
-                            <div class="grid gap-3 text-sm">
-                                <div class="flex gap-3 rounded-xl border border-white/15 p-4">
-                                    <CalendarDays class="mt-0.5 h-5 w-5 text-[#e4e9ff]" />
-                                    <div>
-                                        <p class="font-semibold">{{ formatDate(selectedEvent.starts_at) }}</p>
-                                        <p class="text-white/65">{{ formatTime(selectedEvent.starts_at) }} · {{ selectedEvent.timezone }}</p>
-                                    </div>
-                                </div>
-
-                                <div class="flex gap-3 rounded-xl border border-white/15 p-4">
-                                    <MapPin class="mt-0.5 h-5 w-5 text-[#e4e9ff]" />
-                                    <div>
-                                        <p class="font-semibold">{{ selectedEvent.location }}</p>
-                                        <p class="text-white/65">Readable address placeholder</p>
-                                    </div>
-                                </div>
-
-                                <div class="flex gap-3 rounded-xl border border-white/15 p-4">
-                                    <Clock class="mt-0.5 h-5 w-5 text-[#e4e9ff]" />
-                                    <div>
-                                        <p class="font-semibold">{{ formatTime(selectedEvent.starts_at) }}</p>
-                                        <p class="text-white/65">Ends {{ formatTime(selectedEvent.ends_at) }}</p>
-                                    </div>
-                                </div>
-
-                                <div class="flex gap-3 rounded-xl border border-white/15 p-4">
-                                    <Ticket class="mt-0.5 h-5 w-5 text-[#e4e9ff]" />
-                                    <div>
-                                        <p class="font-semibold">{{ typeLabel(selectedEvent.type) }}</p>
-                                        <p class="text-white/65">{{ selectedEvent.status.replaceAll('_', ' ') }}</p>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <Link
-                                :href="`/events/${selectedEvent.id}`"
-                                class="inline-flex h-12 items-center justify-center rounded-full bg-white px-6 text-sm font-semibold text-[#27272b] transition duration-200 hover:bg-[#e4e9ff]"
-                            >
-                                Open full record
-                            </Link>
                         </div>
                     </div>
                 </aside>

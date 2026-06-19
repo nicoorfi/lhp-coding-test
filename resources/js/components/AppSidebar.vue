@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { BarChart3, BookOpen, FolderGit2, LayoutGrid, ListOrdered, Map } from '@lucide/vue';
+import { BookOpen, FolderGit2, LayoutGrid, ListOrdered, Map, Timeline } from '@lucide/vue';
 import AppLogo from '@/components/AppLogo.vue';
 import NavFooter from '@/components/NavFooter.vue';
 import NavMain from '@/components/NavMain.vue';
@@ -29,9 +29,9 @@ const mainNavItems: NavItem[] = [
         icon: ListOrdered,
     },
     {
-        title: 'Events Visual 1',
+        title: 'Event Timeline',
         href: '/events-visual-1',
-        icon: BarChart3,
+        icon: Timeline,
     },
     {
         title: 'Events Visual 2',
