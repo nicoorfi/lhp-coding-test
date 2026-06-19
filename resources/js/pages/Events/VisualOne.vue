@@ -21,6 +21,14 @@ interface EventItem {
     user: EventUser | null;
 }
 
+interface EventTone {
+    accent: string;
+    ring: string;
+    wash: string;
+    surface: string;
+    text: string;
+}
+
 const props = defineProps<{
     events: EventItem[];
 }>();
@@ -70,12 +78,89 @@ const statusClasses = (status: string): string =>
         draft: 'border-[#d2d4d7] bg-white text-[#666666]',
     })[status] ?? 'border-[#d2d4d7] bg-white text-[#666666]';
 
-const placeholderTone = (index: number): string =>
-    [
-        'bg-[#e4e9ff]',
-        'bg-[#27272b]',
-        'bg-[#f7c8ed]',
-    ][index % 3] ?? 'bg-[#e4e9ff]';
+const eventTone = (type?: string): EventTone =>
+    ({
+        concert: {
+            accent: '#5551ff',
+            ring: 'rgba(85, 81, 255, 0.22)',
+            wash: 'rgba(228, 233, 255, 0.64)',
+            surface: 'linear-gradient(135deg, #e4e9ff 0%, #ffffff 100%)',
+            text: '#27272b',
+        },
+        conference: {
+            accent: '#007aff',
+            ring: 'rgba(0, 122, 255, 0.22)',
+            wash: 'rgba(229, 244, 255, 0.68)',
+            surface: 'linear-gradient(135deg, #dceeff 0%, #ffffff 100%)',
+            text: '#27272b',
+        },
+        meetup: {
+            accent: '#2d2d2d',
+            ring: 'rgba(45, 45, 45, 0.2)',
+            wash: 'rgba(239, 239, 239, 0.75)',
+            surface: 'linear-gradient(135deg, #27272b 0%, #666666 100%)',
+            text: '#ffffff',
+        },
+        workshop: {
+            accent: '#666666',
+            ring: 'rgba(102, 102, 102, 0.22)',
+            wash: 'rgba(239, 239, 239, 0.7)',
+            surface: 'linear-gradient(135deg, #d2d4d7 0%, #ffffff 100%)',
+            text: '#27272b',
+        },
+        festival: {
+            accent: '#f7c8ed',
+            ring: 'rgba(247, 200, 237, 0.5)',
+            wash: 'rgba(247, 200, 237, 0.32)',
+            surface: 'linear-gradient(135deg, #f7c8ed 0%, #e4e9ff 100%)',
+            text: '#27272b',
+        },
+        sports: {
+            accent: '#27272b',
+            ring: 'rgba(39, 39, 43, 0.24)',
+            wash: 'rgba(228, 231, 237, 0.58)',
+            surface: 'linear-gradient(135deg, #27272b 0%, #000000 100%)',
+            text: '#ffffff',
+        },
+        networking: {
+            accent: '#5551ff',
+            ring: 'rgba(85, 81, 255, 0.18)',
+            wash: 'rgba(228, 233, 255, 0.52)',
+            surface: 'linear-gradient(135deg, #5551ff 0%, #e4e9ff 100%)',
+            text: '#ffffff',
+        },
+        exhibition: {
+            accent: '#007aff',
+            ring: 'rgba(0, 122, 255, 0.2)',
+            wash: 'rgba(228, 231, 237, 0.64)',
+            surface: 'linear-gradient(135deg, #007aff 0%, #e4e9ff 100%)',
+            text: '#ffffff',
+        },
+    })[type ?? ''] ?? {
+        accent: '#5551ff',
+        ring: 'rgba(85, 81, 255, 0.22)',
+        wash: 'rgba(228, 233, 255, 0.64)',
+        surface: 'linear-gradient(135deg, #e4e9ff 0%, #ffffff 100%)',
+        text: '#27272b',
+    };
+
+const eventCardStyle = (event: EventItem, selected: boolean): Record<string, string> => {
+    const tone = eventTone(event.type);
+
+    if (!selected) {
+        return {};
+    }
+
+    return {
+        backgroundColor: tone.wash,
+        borderColor: tone.accent,
+        boxShadow: `0 0 0 2px ${tone.ring}`,
+    };
+};
+
+const detailTone = computed(() => eventTone(displayedEvent.value?.type));
+
+const detailAccent = computed(() => detailTone.value.text === '#ffffff' ? '#e4e9ff' : detailTone.value.accent);
 
 const textSwapDuration = (): number => {
     const value = getComputedStyle(document.documentElement).getPropertyValue('--text-swap-dur').trim();
@@ -199,30 +284,36 @@ onBeforeUnmount(() => {
 
                     <div class="flex flex-col gap-5">
                         <article
-                            v-for="(event, index) in events"
+                            v-for="event in events"
                             :key="event.id"
                             :data-event-id="event.id"
                             :aria-current="selectedEvent?.id === event.id ? 'true' : undefined"
                             class="group relative grid scroll-mt-32 gap-4 overflow-hidden rounded-xl border border-[#e4e7ed] bg-white p-4 transition duration-200 hover:border-[#5551ff] md:ml-10 md:grid-cols-[150px_minmax(0,1fr)] md:p-5"
-                            :class="{
-                                'border-[#5551ff] bg-[#e4e9ff]/55 ring-2 ring-[#5551ff]/20': selectedEvent?.id === event.id,
-                            }"
+                            :style="eventCardStyle(event, selectedEvent?.id === event.id)"
                             @click="selectedId = event.id"
                         >
                             <div
                                 v-if="selectedEvent?.id === event.id"
-                                class="absolute top-0 bottom-0 left-0 w-1 bg-[#5551ff]"
+                                class="absolute top-0 bottom-0 left-0 w-1"
+                                :style="{ backgroundColor: eventTone(event.type).accent }"
                             ></div>
 
                             <button
                                 type="button"
                                 class="absolute top-5 -left-[47px] hidden rounded-full border-4 border-white transition duration-200 group-hover:scale-125 md:block"
-                                :class="selectedEvent?.id === event.id ? 'h-6 w-6 -translate-x-1 bg-[#5551ff]' : 'h-4 w-4 bg-[#5551ff]'"
+                                :class="selectedEvent?.id === event.id ? 'h-6 w-6 -translate-x-1' : 'h-4 w-4'"
+                                :style="{ backgroundColor: eventTone(event.type).accent }"
                                 :aria-label="`Select ${event.title}`"
                             ></button>
 
-                            <div class="flex h-36 items-end overflow-hidden rounded-xl p-3" :class="placeholderTone(index)">
-                                <div class="w-full rounded-lg bg-white/90 p-3 text-xs font-semibold text-[#27272b]">
+                            <div
+                                class="flex h-36 items-end overflow-hidden rounded-xl p-3"
+                                :style="{ background: eventTone(event.type).surface }"
+                            >
+                                <div
+                                    class="w-full rounded-lg bg-white/90 p-3 text-xs font-semibold"
+                                    :style="{ color: eventTone(event.type).accent }"
+                                >
                                     {{ typeLabel(event.type) }}
                                 </div>
                             </div>
@@ -231,7 +322,8 @@ onBeforeUnmount(() => {
                                 <div class="flex flex-wrap items-center gap-2">
                                     <span
                                         v-if="selectedEvent?.id === event.id"
-                                        class="rounded-full bg-[#5551ff] px-3 py-1 text-xs font-semibold text-white"
+                                        class="rounded-full px-3 py-1 text-xs font-semibold"
+                                        :style="{ backgroundColor: eventTone(event.type).accent, color: eventTone(event.type).text }"
                                     >
                                         Selected
                                     </span>
@@ -248,11 +340,11 @@ onBeforeUnmount(() => {
 
                                 <div class="grid gap-2 text-sm text-[#666666] sm:grid-cols-2">
                                     <div class="flex items-center gap-2">
-                                        <CalendarDays class="h-4 w-4 text-[#5551ff]" />
+                                        <CalendarDays class="h-4 w-4" :style="{ color: eventTone(event.type).accent }" />
                                         <span>{{ formatDate(event.starts_at) }}</span>
                                     </div>
                                     <div class="flex items-center gap-2">
-                                        <MapPin class="h-4 w-4 text-[#5551ff]" />
+                                        <MapPin class="h-4 w-4" :style="{ color: eventTone(event.type).accent }" />
                                         <span class="truncate">{{ event.location }}</span>
                                     </div>
                                 </div>
@@ -264,7 +356,7 @@ onBeforeUnmount(() => {
                 <aside class="lg:relative">
                     <div class="rounded-xl bg-[#27272b] p-5 text-white lg:fixed lg:top-24 lg:right-8 lg:max-h-[calc(100vh-7rem)] lg:w-[420px] lg:overflow-y-auto">
                         <div class="grid grid-cols-2 gap-3">
-                            <div class="h-36 rounded-xl bg-[#e4e9ff]"></div>
+                            <div class="h-36 rounded-xl" :style="{ background: detailTone.surface }"></div>
                             <div class="h-36 rounded-xl bg-[#ffffff]"></div>
                         </div>
 
@@ -276,14 +368,14 @@ onBeforeUnmount(() => {
                         >
                             <div class="mt-6 flex flex-col gap-5">
                                 <div>
-                                    <p class="text-xs font-semibold uppercase tracking-normal text-[#e4e9ff]">Event details</p>
+                                    <p class="text-xs font-semibold uppercase tracking-normal" :style="{ color: detailAccent }">Event details</p>
                                     <h2 class="mt-3 text-3xl leading-tight font-semibold tracking-normal">{{ displayedEvent.title }}</h2>
                                     <p class="mt-4 text-sm leading-6 text-white/80">{{ displayedEvent.description }}</p>
                                 </div>
 
                                 <div class="grid gap-3 text-sm">
                                     <div class="flex gap-3 rounded-xl border border-white/15 p-4">
-                                        <CalendarDays class="mt-0.5 h-5 w-5 text-[#e4e9ff]" />
+                                        <CalendarDays class="mt-0.5 h-5 w-5" :style="{ color: detailAccent }" />
                                         <div>
                                             <p class="font-semibold">{{ formatDate(displayedEvent.starts_at) }}</p>
                                             <p class="text-white/65">{{ formatTime(displayedEvent.starts_at) }} · {{ displayedEvent.timezone }}</p>
@@ -291,7 +383,7 @@ onBeforeUnmount(() => {
                                     </div>
 
                                     <div class="flex gap-3 rounded-xl border border-white/15 p-4">
-                                        <MapPin class="mt-0.5 h-5 w-5 text-[#e4e9ff]" />
+                                        <MapPin class="mt-0.5 h-5 w-5" :style="{ color: detailAccent }" />
                                         <div>
                                             <p class="font-semibold">{{ displayedEvent.location }}</p>
                                             <p class="text-white/65">Readable address placeholder</p>
@@ -299,7 +391,7 @@ onBeforeUnmount(() => {
                                     </div>
 
                                     <div class="flex gap-3 rounded-xl border border-white/15 p-4">
-                                        <Clock class="mt-0.5 h-5 w-5 text-[#e4e9ff]" />
+                                        <Clock class="mt-0.5 h-5 w-5" :style="{ color: detailAccent }" />
                                         <div>
                                             <p class="font-semibold">{{ formatTime(displayedEvent.starts_at) }}</p>
                                             <p class="text-white/65">Ends {{ formatTime(displayedEvent.ends_at) }}</p>
@@ -307,7 +399,7 @@ onBeforeUnmount(() => {
                                     </div>
 
                                     <div class="flex gap-3 rounded-xl border border-white/15 p-4">
-                                        <Ticket class="mt-0.5 h-5 w-5 text-[#e4e9ff]" />
+                                        <Ticket class="mt-0.5 h-5 w-5" :style="{ color: detailAccent }" />
                                         <div>
                                             <p class="font-semibold">{{ typeLabel(displayedEvent.type) }}</p>
                                             <p class="text-white/65">{{ displayedEvent.status.replaceAll('_', ' ') }}</p>
