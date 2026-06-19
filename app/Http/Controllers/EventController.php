@@ -78,11 +78,12 @@ class EventController extends Controller
     public function show(string $event): Response
     {
         $event = Event::withoutGlobalScope(ExcludeCancelledEventsScope::class)
-            ->with('user')
+            ->with(['attendees', 'user'])
+            ->withCount('attendees')
             ->findOrFail($event);
 
         return Inertia::render('Events/Show', [
-            'event' => $event,
+            'event' => EventResource::make($event)->resolve(),
         ]);
     }
 

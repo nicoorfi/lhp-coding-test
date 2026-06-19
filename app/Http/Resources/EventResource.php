@@ -26,6 +26,14 @@ class EventResource extends JsonResource
             'starts_at' => $this->starts_at?->toIso8601String(),
             'ends_at' => $this->ends_at?->toIso8601String(),
             'is_past' => $this->starts_at?->isPast() ?? false,
+            'attendees_count' => $this->whenCounted('attendees'),
+            'attendees' => $this->whenLoaded('attendees', fn (): array => $this->attendees
+                ->map(fn ($attendee): array => [
+                    'id' => $attendee->id,
+                    'name' => $attendee->name,
+                    'email' => $attendee->email,
+                ])
+                ->all()),
             'user' => $this->whenLoaded('user', fn (): ?array => $this->user ? [
                 'id' => $this->user->id,
                 'name' => $this->user->name,
