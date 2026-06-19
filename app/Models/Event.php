@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Models\Scopes\ExcludeCancelledEventsScope;
+use App\Support\EventLocationResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -81,10 +82,11 @@ class Event extends Model
      */
     protected function displayLocation(): Attribute
     {
-        return Attribute::get(fn (): string => collect([
+        return Attribute::get(fn (): string => EventLocationResolver::displayAddress(
             $this->payload['venue']['name'] ?? null,
-            $this->coordinateLabel(),
-        ])->filter()->join(' · '));
+            $this->latitude,
+            $this->longitude,
+        ));
     }
 
     /**
@@ -129,14 +131,5 @@ class Event extends Model
         }
 
         return CarbonImmutable::createFromTimestampUTC((int) $timestamp);
-    }
-
-    private function coordinateLabel(): ?string
-    {
-        if ($this->latitude === null || $this->longitude === null) {
-            return null;
-        }
-
-        return number_format($this->latitude, 3).', '.number_format($this->longitude, 3);
     }
 }

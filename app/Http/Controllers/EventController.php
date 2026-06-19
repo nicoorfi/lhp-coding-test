@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Http\Resources\EventResource;
 use App\Models\Event;
 use App\Models\Scopes\ExcludeCancelledEventsScope;
+use App\Support\EventLocationResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\JsonResponse;
@@ -191,13 +192,7 @@ class EventController extends Controller
      */
     private function visualLocationOptions(): array
     {
-        return [
-            'athens' => ['label' => 'Athens, Greece', 'latitude' => 37.9838, 'longitude' => 23.7275, 'radius' => 0.75],
-            'london' => ['label' => 'London, United Kingdom', 'latitude' => 51.5074, 'longitude' => -0.1278, 'radius' => 0.75],
-            'new-york' => ['label' => 'New York, United States', 'latitude' => 40.7128, 'longitude' => -74.0060, 'radius' => 0.75],
-            'paris' => ['label' => 'Paris, France', 'latitude' => 48.8566, 'longitude' => 2.3522, 'radius' => 0.75],
-            'tokyo' => ['label' => 'Tokyo, Japan', 'latitude' => 35.6762, 'longitude' => 139.6503, 'radius' => 0.75],
-        ];
+        return EventLocationResolver::filterOptions();
     }
 
     /**
