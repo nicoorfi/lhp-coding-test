@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Http\Resources\EventResource;
 use App\Models\Event;
 use App\Models\Scopes\ExcludeCancelledEventsScope;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -59,12 +60,12 @@ class EventController extends Controller
     public function visualTwo(Request $request): Response
     {
         $eventTypes = $this->eventTypes();
-        $activeType = $request->string('type')->toString();
-        $activeType = in_array($activeType, $eventTypes, true) ? $activeType : null;
-        $events = $this->visualListingEvents(now()->startOfDay()->timestamp, $activeType);
+        $locationOptions = $this->visualLocationOptions();
+        $filters = $this->visualFilters($request, $eventTypes, array_keys($locationOptions));
+        $events = $this->visualListingEvents($filters);
 
         return Inertia::render('Events/VisualTwo', [
-            'activeType' => $activeType,
+            'activeType' => $filters['type'],
             'categories' => collect($eventTypes)
                 ->map(fn (string $type): array => [
                     'label' => Str::headline($type),
@@ -72,6 +73,16 @@ class EventController extends Controller
                 ])
                 ->values(),
             'events' => EventResource::collection($events)->resolve($request),
+            'filters' => [
+                'date' => $filters['date'],
+                'location' => $filters['location'],
+            ],
+            'locationOptions' => collect($locationOptions)
+                ->map(fn (array $option, string $key): array => [
+                    'label' => $option['label'],
+                    'value' => $key,
+                ])
+                ->values(),
         ]);
     }
 
@@ -127,16 +138,66 @@ class EventController extends Controller
     /**
      * @return Collection<int, Event>
      */
-    private function visualListingEvents(int $timestamp, ?string $type = null): Collection
+    /**
+     * @param array{type: ?string, date: ?string, location: ?string} $filters
+     *
+     * @return Collection<int, Event>
+     */
+    private function visualListingEvents(array $filters): Collection
     {
+        $location = $filters['location'] ? $this->visualLocationOptions()[$filters['location']] : null;
+
         return Event::with('user')
             ->whereNotNull('created_time')
-            ->where('created_time', '>=', $timestamp)
-            ->when($type, fn ($query, string $type) => $query->where('type', $type))
+            ->when(
+                $filters['date'],
+                fn ($query, string $date) => $query->whereBetween('created_time', [
+                    CarbonImmutable::parse($date, 'UTC')->startOfDay()->timestamp,
+                    CarbonImmutable::parse($date, 'UTC')->endOfDay()->timestamp,
+                ]),
+                fn ($query) => $query->where('created_time', '>=', now()->startOfDay()->timestamp),
+            )
+            ->when($filters['type'], fn ($query, string $type) => $query->where('type', $type))
+            ->when($location, fn ($query, array $location) => $query
+                ->whereBetween('latitude', [$location['latitude'] - $location['radius'], $location['latitude'] + $location['radius']])
+                ->whereBetween('longitude', [$location['longitude'] - $location['radius'], $location['longitude'] + $location['radius']]))
             ->orderBy('created_time')
             ->orderBy('id')
             ->limit(8)
             ->get();
+    }
+
+    /**
+     * @param array<int, string> $eventTypes
+     * @param array<int, string> $locationKeys
+     *
+     * @return array{type: ?string, date: ?string, location: ?string}
+     */
+    private function visualFilters(Request $request, array $eventTypes, array $locationKeys): array
+    {
+        $type = $request->string('type')->toString();
+        $date = $request->string('date')->toString();
+        $location = $request->string('location')->toString();
+
+        return [
+            'type' => in_array($type, $eventTypes, true) ? $type : null,
+            'date' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) === 1 ? $date : null,
+            'location' => in_array($location, $locationKeys, true) ? $location : null,
+        ];
+    }
+
+    /**
+     * @return array<string, array{label: string, latitude: float, longitude: float, radius: float}>
+     */
+    private function visualLocationOptions(): array
+    {
+        return [
+            'athens' => ['label' => 'Athens, Greece', 'latitude' => 37.9838, 'longitude' => 23.7275, 'radius' => 0.75],
+            'london' => ['label' => 'London, United Kingdom', 'latitude' => 51.5074, 'longitude' => -0.1278, 'radius' => 0.75],
+            'new-york' => ['label' => 'New York, United States', 'latitude' => 40.7128, 'longitude' => -74.0060, 'radius' => 0.75],
+            'paris' => ['label' => 'Paris, France', 'latitude' => 48.8566, 'longitude' => 2.3522, 'radius' => 0.75],
+            'tokyo' => ['label' => 'Tokyo, Japan', 'latitude' => 35.6762, 'longitude' => 139.6503, 'radius' => 0.75],
+        ];
     }
 
     /**

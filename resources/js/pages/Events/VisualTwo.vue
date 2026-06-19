@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { Building2, CalendarDays, ChevronDown, Clock, Dumbbell, Images, MapPin, Music, Network, PartyPopper, Presentation, RotateCcw, Tag, Ticket, Trophy, Users, Wrench } from '@lucide/vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { Component } from 'vue';
@@ -29,6 +29,16 @@ interface EventCategory {
     type: string;
 }
 
+interface EventFilters {
+    date: string | null;
+    location: string | null;
+}
+
+interface LocationOption {
+    label: string;
+    value: string;
+}
+
 interface CategoryNavItem {
     active: boolean;
     icon: Component;
@@ -54,7 +64,14 @@ const props = defineProps<{
     activeType: string | null;
     categories: EventCategory[];
     events: EventItem[];
+    filters: EventFilters;
+    locationOptions: LocationOption[];
 }>();
+
+const filterForm = useForm({
+    date: props.filters.date ?? '',
+    location: props.filters.location ?? '',
+});
 
 const categoryTabs = ref<HTMLElement | null>(null);
 const categoryPill = ref<HTMLElement | null>(null);
@@ -205,9 +222,35 @@ const handleResize = (): void => {
     updatePageHeight();
 };
 
+const filterParams = (type: string | null = props.activeType): Record<string, string> => {
+    const params: Record<string, string> = {};
+
+    if (type) {
+        params.type = type;
+    }
+
+    if (filterForm.date) {
+        params.date = filterForm.date;
+    }
+
+    if (filterForm.location) {
+        params.location = filterForm.location;
+    }
+
+    return params;
+};
+
 const selectCategory = (category: CategoryNavItem): void => {
-    router.get('/events-visual-2', category.type ? { type: category.type } : {}, {
-        only: ['activeType', 'events'],
+    router.get('/events-visual-2', filterParams(category.type), {
+        only: ['activeType', 'events', 'filters'],
+        preserveState: true,
+        preserveScroll: true,
+    });
+};
+
+const submitFilters = (): void => {
+    router.get('/events-visual-2', filterParams(), {
+        only: ['activeType', 'events', 'filters'],
         preserveState: true,
         preserveScroll: true,
     });
@@ -230,6 +273,14 @@ watch(
     (activeType) => {
         selectedType.value = activeType;
         nextTick(() => moveCategoryPill(true));
+    },
+);
+
+watch(
+    () => props.filters,
+    (filters) => {
+        filterForm.date = filters.date ?? '';
+        filterForm.location = filters.location ?? '';
     },
 );
 
@@ -270,21 +321,39 @@ watch(
                         <RotateCcw class="h-4 w-4" />
                         Reset
                     </Link>
-                    <button type="button" class="inline-flex h-10 items-center gap-2 rounded-full border border-[#d2d4d7] bg-white px-4 text-sm font-semibold text-[#27272b] transition duration-200 hover:border-[#5551ff]">
+                    <label class="inline-flex h-10 items-center gap-2 rounded-full border border-[#d2d4d7] bg-white px-4 text-sm font-semibold text-[#27272b] transition duration-200 hover:border-[#5551ff]">
                         <Clock class="h-4 w-4" />
-                        Upcoming
-                        <ChevronDown class="h-4 w-4" />
-                    </button>
+                        <input
+                            v-model="filterForm.date"
+                            type="date"
+                            class="bg-transparent text-sm font-semibold outline-none"
+                            @change="submitFilters"
+                        />
+                    </label>
                     <button type="button" class="inline-flex h-10 items-center gap-2 rounded-full bg-[#7461d8] px-5 text-sm font-semibold text-white transition duration-200 hover:bg-[#5551ff]">
                         <Building2 class="h-4 w-4" />
                         All statuses
                         <ChevronDown class="h-4 w-4" />
                     </button>
-                    <button type="button" class="inline-flex h-10 items-center gap-2 rounded-full bg-[#7461d8] px-5 text-sm font-semibold text-white transition duration-200 hover:bg-[#5551ff]">
+                    <label class="inline-flex h-10 items-center gap-2 rounded-full bg-[#7461d8] px-5 text-sm font-semibold text-white transition duration-200 hover:bg-[#5551ff]">
                         <MapPin class="h-4 w-4" />
-                        All locations
+                        <select
+                            v-model="filterForm.location"
+                            class="bg-transparent text-sm font-semibold text-white outline-none"
+                            @change="submitFilters"
+                        >
+                            <option class="text-[#27272b]" value="">All locations</option>
+                            <option
+                                v-for="option in locationOptions"
+                                :key="option.value"
+                                class="text-[#27272b]"
+                                :value="option.value"
+                            >
+                                {{ option.label }}
+                            </option>
+                        </select>
                         <ChevronDown class="h-4 w-4" />
-                    </button>
+                    </label>
                 </div>
             </header>
 
