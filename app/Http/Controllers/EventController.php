@@ -11,6 +11,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -52,6 +53,25 @@ class EventController extends Controller
             'today' => $now->toIso8601String(),
             'upcomingCount' => $upcomingEvents->count(),
             'pastCount' => $pastEvents->count(),
+        ]);
+    }
+
+    public function visualTwo(Request $request): Response
+    {
+        $eventTypes = $this->eventTypes();
+        $activeType = $request->string('type')->toString();
+        $activeType = in_array($activeType, $eventTypes, true) ? $activeType : null;
+        $events = $this->visualListingEvents(now()->startOfDay()->timestamp, $activeType);
+
+        return Inertia::render('Events/VisualTwo', [
+            'activeType' => $activeType,
+            'categories' => collect($eventTypes)
+                ->map(fn (string $type): array => [
+                    'label' => Str::headline($type),
+                    'type' => $type,
+                ])
+                ->values(),
+            'events' => EventResource::collection($events)->resolve($request),
         ]);
     }
 
@@ -101,6 +121,29 @@ class EventController extends Controller
             ->get()
             ->sortByDesc('created_time')
             ->values();
+    }
+
+    /**
+     * @return Collection<int, Event>
+     */
+    private function visualListingEvents(int $timestamp, ?string $type = null): Collection
+    {
+        return Event::with('user')
+            ->whereNotNull('created_time')
+            ->where('created_time', '>=', $timestamp)
+            ->when($type, fn ($query, string $type) => $query->where('type', $type))
+            ->orderBy('created_time')
+            ->orderBy('id')
+            ->limit(8)
+            ->get();
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function eventTypes(): array
+    {
+        return ['concert', 'conference', 'meetup', 'workshop', 'festival', 'sports', 'networking', 'exhibition'];
     }
 
     /**

@@ -89,6 +89,33 @@ class Event extends Model
         return Attribute::get(fn (): string => 'UTC');
     }
 
+    /**
+     * @return Attribute<array<int, string>, never>
+     */
+    protected function images(): Attribute
+    {
+        return Attribute::get(fn (): array => collect($this->imageFiles())
+            ->map(fn (string $file): string => "/event-images/{$file}")
+            ->all());
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function imageFiles(): array
+    {
+        return match ($this->type) {
+            'conference' => ['conference-1.jpg', 'conference-2.jpg'],
+            'exhibition' => ['exhibition-1.jpg', 'exhibition-2.jpg'],
+            'festival' => ['festival-1.jpg', 'festival-2.jpg'],
+            'meetup' => ['meetup-1.jpg', 'meetup-2.jpg'],
+            'networking' => ['networking-1.jpg', 'networking-2.jpg'],
+            'sports' => ['sports-1.jpg', 'sports-2.jpg'],
+            'workshop' => ['workshop-1.jpg', 'workshop-2.jpg'],
+            default => ['concert-1.jpg', 'concert-2.jpg'],
+        };
+    }
+
     private function timestampToDate(mixed $timestamp): ?CarbonImmutable
     {
         if (! is_numeric($timestamp)) {

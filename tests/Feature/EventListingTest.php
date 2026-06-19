@@ -142,9 +142,11 @@ it('renders the timeline visual with upcoming and past event resources', functio
             ->where('pastCount', 1)
             ->where('events.0.title', 'Future Jazz Night')
             ->where('events.0.is_past', false)
+            ->has('events.0.images', 2)
             ->where('events.0.user.name', 'Timeline Organizer')
             ->where('events.1.title', 'Past Jazz Night')
             ->where('events.1.is_past', true)
+            ->has('events.1.images', 2)
         );
 });
 

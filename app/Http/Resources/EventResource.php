@@ -20,6 +20,7 @@ class EventResource extends JsonResource
             'status' => $this->status,
             'title' => $this->title,
             'description' => $this->description,
+            'images' => $this->images,
             'location' => $this->display_location,
             'timezone' => $this->local_timezone,
             'starts_at' => $this->starts_at?->toIso8601String(),

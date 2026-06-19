@@ -10,6 +10,7 @@ interface EventUser {
 
 interface EventItem {
     id: string;
+    images: string[];
     type: string;
     status: string;
     title: string;
@@ -399,12 +400,22 @@ onBeforeUnmount(() => {
                                     :aria-label="`Select ${row.event.title}`"
                                 ></button>
 
-                                <div
-                                    class="flex h-36 items-end overflow-hidden rounded-xl p-3"
-                                    :style="{ background: eventSurface(row.event) }"
-                                >
+                                <div class="relative flex h-36 items-end overflow-hidden rounded-xl p-3">
+                                    <img
+                                        v-if="row.event.images[0]"
+                                        :src="row.event.images[0]"
+                                        :alt="row.event.title"
+                                        class="absolute inset-0 h-full w-full object-cover"
+                                        loading="lazy"
+                                    />
                                     <div
-                                        class="w-full rounded-lg bg-white/90 p-3 text-xs font-semibold"
+                                        v-else
+                                        class="absolute inset-0"
+                                        :style="{ background: eventSurface(row.event) }"
+                                    ></div>
+                                    <div class="absolute inset-0 bg-[#000000]/10"></div>
+                                    <div
+                                        class="relative w-full rounded-lg bg-white/90 p-3 text-xs font-semibold"
                                         :style="{ color: eventAccent(row.event) }"
                                     >
                                         {{ typeLabel(row.event.type) }}
@@ -456,8 +467,23 @@ onBeforeUnmount(() => {
                 <aside class="lg:relative">
                     <div class="rounded-xl bg-[#27272b] p-5 text-white lg:fixed lg:top-24 lg:right-8 lg:max-h-[calc(100vh-7rem)] lg:w-[420px] lg:overflow-y-auto">
                         <div class="grid grid-cols-2 gap-3">
-                            <div class="h-36 rounded-xl" :style="{ background: detailSurface }"></div>
-                            <div class="h-36 rounded-xl bg-[#ffffff]"></div>
+                            <div class="overflow-hidden rounded-xl">
+                                <img
+                                    v-if="displayedEvent?.images[0]"
+                                    :src="displayedEvent.images[0]"
+                                    :alt="displayedEvent.title"
+                                    class="h-36 w-full object-cover"
+                                />
+                                <div v-else class="h-36" :style="{ background: detailSurface }"></div>
+                            </div>
+                            <div class="overflow-hidden rounded-xl bg-[#ffffff]">
+                                <img
+                                    v-if="displayedEvent?.images[1]"
+                                    :src="displayedEvent.images[1]"
+                                    :alt="`${displayedEvent.title} secondary image`"
+                                    class="h-36 w-full object-cover"
+                                />
+                            </div>
                         </div>
 
                         <div
